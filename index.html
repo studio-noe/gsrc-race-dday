@@ -119,6 +119,14 @@
   .date{font-size:11px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums;margin-top:2px}
   .dday{font-family:var(--serif);font-variant-numeric:tabular-nums;font-weight:500;font-size:20px;text-align:right;min-width:58px}
   .foot{margin-top:14px;font-size:11px;color:rgba(255,255,255,.5);text-align:center}
+  li.ro{cursor:default}
+  li.ro:hover{background:transparent}
+  .past-grp{margin-top:8px;border-top:1px solid rgba(255,255,255,.09)}
+  .past-tg{width:100%;background:transparent;border:0;color:var(--muted);font-family:var(--ui);
+    font-size:12px;font-weight:700;padding:11px 8px;cursor:pointer;display:flex;align-items:center;gap:7px;text-align:left}
+  .past-tg:hover{color:var(--ink)}
+  .past-tg .arw{display:inline-block;transition:transform .18s;font-size:10px}
+  .past-tg[aria-expanded="true"] .arw{transform:rotate(90deg)}
 
   .cal{display:flex;flex-direction:column;gap:18px;margin-top:6px}
   .mo-h{font-family:var(--serif);font-size:16px;font-weight:500;margin:0 2px 7px;display:flex;align-items:baseline;gap:6px}
@@ -316,10 +324,16 @@
           <button class="tab" data-f="all" aria-selected="true">All <span class="c" id="c-all"></span></button>
           <button class="tab" data-f="road" aria-selected="false">Road <span class="c" id="c-road"></span></button>
           <button class="tab" data-f="trail" aria-selected="false">Trail <span class="c" id="c-trail"></span></button>
-          <button class="tab" data-f="mine" aria-selected="false">내 레이스 <span class="c" id="c-mine"></span></button>
+          <button class="tab" data-f="mine" aria-selected="false">My <span class="c" id="c-mine"></span></button>
         </div>
         <div class="scroll">
           <ul id="list"></ul>
+          <div class="past-grp" id="past-grp" hidden>
+            <button class="past-tg" id="past-tg" type="button" aria-expanded="false" aria-controls="past-list">
+              <span class="arw">▶</span><span id="past-lbl"></span>
+            </button>
+            <ul id="past-list" hidden></ul>
+          </div>
           <div class="foot" id="foot"></div>
           <div id="calview" hidden></div>
         </div>
@@ -522,9 +536,16 @@ function gradients(t,t2,gx,gy){ const gx2=100-gx, gy2=100-gy; return {
 };}
 
 let view="list", filter="all", selected=null, lastStage=null, bgActive="a", rolling=false, rollTO=null;
-const pick = () => filter==="all"  ? rows
-                 : filter==="mine" ? rows.filter(r=>MINE[r.id])
-                 : rows.filter(r=>r.cat===filter);
+// Races before this belong to a finished season: kept in the list, but folded away.
+// /2026/ holds the frozen 2026 page; bump this when the site rolls over to 2028.
+const SEASON_START = "2027-01-01";
+const inSeason = r => r.iso >= SEASON_START;
+const byFilter = r => filter==="all"  ? true
+                    : filter==="mine" ? !!MINE[r.id]
+                    : r.cat===filter;
+const pick     = () => rows.filter(r =>  inSeason(r) && byFilter(r));
+const pickPast = () => rows.filter(r => !inSeason(r) && byFilter(r));
+let pastOpen = false;
 
 function setBg(grad){                       // crossfade between two stacked layers (gradients don't tween)
   const nextId = bgActive==="a" ? "b" : "a";
@@ -634,7 +655,7 @@ function randomShape(){ glass.reseed(); }  // "새 도형" = 유리 오브젝트
 function renderHero(){
   if(!selected){
     $("hero-cat").textContent="시즌 종료"; $("hero-date").textContent="";
-    $("hero-name").textContent="남은 대회 없음"; $("hero-dlabel").textContent="🎉";
+    $("hero-name").textContent="🕳️"; $("hero-dlabel").textContent="🎉";
     $("hero-clock").textContent=""; $("hero-weeks").textContent="–";
     applyStage(50); renderPeople(); return;
   }
@@ -691,22 +712,35 @@ function tick(){
   applyStage(MARKS.find(m=>days>m-10) ?? 10);
 }
 
-function renderList(){
-  const list = pick(), upl = list.filter(r=>r.n>=0);
-  $("list").innerHTML = list.map(r=>{
-    const b=bucket(r.n), tag = filter==="all" ? `<span class="tag">${CATEN[r.cat]}</span>` : "";
-    const c = COUNTS[r.id], mine = MINE[r.id];
-    const tot = c ? c.going + c.maybe : 0;
-    const sig = (tot || mine)
-      ? `<span class="sig${mine?" me":""}">👥 ${c?c.going:0}${(c&&c.maybe)?`<span class="mb">+${c.maybe}</span>`:""}</span>`
-      : "";
-    return `<li data-i="${r.i}" class="${r.n<0?'past ':''}${selected&&selected.i===r.i?'sel':''}">
+function liHtml(r, clickable){
+  const b=bucket(r.n), tag = filter==="all" ? `<span class="tag">${CATEN[r.cat]}</span>` : "";
+  const c = COUNTS[r.id], mine = MINE[r.id];
+  const tot = c ? c.going + c.maybe : 0;
+  const sig = (tot || mine)
+    ? `<span class="sig${mine?" me":""}">👥 ${c?c.going:0}${(c&&c.maybe)?`<span class="mb">+${c.maybe}</span>`:""}</span>`
+    : "";
+  const cls = `${r.n<0?'past ':''}${clickable?'':'ro '}${clickable&&selected&&selected.i===r.i?'sel':''}`.trim();
+  return `<li ${clickable?`data-i="${r.i}"`:''} class="${cls}">
       <span class="dot" style="background:var(--${b})"></span>
       <div><div class="row-h"><span class="name">${esc(r.name)}</span>${tag}${sig}</div><div class="date">${fmt(r.iso, r.time)}</div></div>
       <div class="dday" style="color:var(--${b})">${ddText(r.n)}</div>
     </li>`;
-  }).join("");
+}
+
+function renderList(){
+  const list = pick(), upl = list.filter(r=>r.n>=0);
+  $("list").innerHTML = list.map(r=>liHtml(r, true)).join("");
   $("foot").textContent = `${list.length}개 / 남음 ${upl.length}개`;
+
+  // last season, collapsed: present for reference, never in the way
+  const prev = pickPast(), grp = $("past-grp");
+  grp.hidden = prev.length === 0;
+  if(prev.length){
+    $("past-lbl").textContent = `지난 시즌 ${prev.length}개`;
+    $("past-tg").setAttribute("aria-expanded", String(pastOpen));
+    $("past-list").hidden = !pastOpen;
+    $("past-list").innerHTML = pastOpen ? prev.map(r=>liHtml(r, false)).join("") : "";
+  }
 }
 
 function renderCal(){
@@ -743,6 +777,7 @@ function draw(animate){
     selected = list.find(r=>r.n>=0) || null;
   $("list").hidden = view!=="list";
   $("foot").hidden = view!=="list";
+  $("past-grp").hidden = view!=="list" || pickPast().length===0;
   $("calview").hidden = view!=="cal";
   animate ? transitionHero() : renderHero();
   view==="list" ? renderList() : renderCal();
@@ -771,6 +806,7 @@ $("views").addEventListener("click", e=>{
   draw(false);
 });
 $("list").addEventListener("click", e=>{ const li=e.target.closest("li"); if(li) selectByIndex(+li.dataset.i); });
+$("past-tg").onclick = ()=>{ pastOpen = !pastOpen; renderList(); };
 $("calview").addEventListener("click", e=>{ const cr=e.target.closest(".cr"); if(cr) selectByIndex(+cr.dataset.i); });
 
 // share the currently-shown race (native share sheet → KakaoTalk on mobile; clipboard fallback on desktop)

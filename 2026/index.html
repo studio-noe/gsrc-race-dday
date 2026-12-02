@@ -81,8 +81,11 @@
   .lc-inner{position:relative;display:flex;flex-direction:column;height:100vh;height:100svh;
     padding:clamp(22px,2.6vw,44px) clamp(18px,1.8vw,30px)}
   .lc-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex:none}
-  .lc-title{font-weight:800;font-size:clamp(15px,1.3vw,18px)}
-  .lc-title span{font-family:var(--serif);font-weight:500;color:var(--muted);letter-spacing:.1em;margin-left:4px}
+  .lc-title{font-weight:800;font-size:clamp(15px,1.3vw,18px);
+    flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .lc-title .yr{font-family:var(--serif);font-weight:500;color:var(--muted);letter-spacing:.1em;margin-left:4px}
+  .arch-lnk{font-size:11px;font-weight:700;color:var(--muted);text-decoration:none;white-space:nowrap;transition:color .15s}
+  .arch-lnk:hover{color:var(--ink)}
   .seg{position:relative;display:flex;gap:2px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:2px}
   .seg-thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 3px);border-radius:999px;
     background:rgba(255,255,255,.15);transition:transform .28s cubic-bezier(.34,1.25,.5,1);z-index:0}
@@ -239,7 +242,7 @@
     <aside class="list-col">
       <div class="lc-inner">
         <div class="lc-h">
-          <div class="lc-title">2026 아카이브 <a href="../" style="color:var(--accent);text-decoration:none;font-size:11px;font-weight:700;margin-left:6px">올해 →</a></div>
+          <div class="lc-title"><span>2026 아카이브</span><a class="arch-lnk" href="../">2027→</a></div>
           <div class="lc-ctrls">
           <div class="seg" id="views" data-active="list">
             <span class="seg-thumb"></span>
@@ -443,7 +446,7 @@ function randomShape(){ glass.reseed(); }  // "새 도형" = 유리 오브젝트
 function renderHero(){
   if(!selected){
     $("hero-cat").textContent="시즌 종료"; $("hero-date").textContent="";
-    $("hero-name").textContent="🕳️"; $("hero-dlabel").textContent="🎉";
+    $("hero-name").textContent="남은 대회 없음"; $("hero-dlabel").textContent="🕳️";
     $("hero-clock").textContent=""; $("hero-weeks").textContent="–";
     applyStage(50); return;
   }

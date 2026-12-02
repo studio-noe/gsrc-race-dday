@@ -410,6 +410,7 @@
 // Fallback shown only until dbLoad answers; the database is the source of truth.
 // The 2026 season lives frozen in /2026/.
 const DEFAULT_RACES = [
+  ["road","2026-12-12","2026 성남헤리티지런","08:00"],
   ["road","2027-01-01","2027 새해일출런","09:00"],
   ["road","2027-02-28","2027 대구마라톤","08:00"],
   ["road","2027-03-21","2027 동아마라톤","07:00"],
@@ -517,7 +518,14 @@ function fmt(iso, time){ const [y,m,d]=iso.split("-").map(Number);
 let rows = [];
 function buildRows(){
   rows = RACES.map(([cat,iso,name,time,id])=>({cat,iso,name,time:time||DEFAULT_TIME,id,n:diffDays(iso)}))
-    .sort((a,b)=> a.iso===b.iso ? a.name.localeCompare(b.name) : a.iso.localeCompare(b.iso));
+    .sort((a,b)=>{
+      const fa = a.n < 0, fb = b.n < 0;
+      if(fa !== fb) return fa ? 1 : -1;                        // still to run, first
+      if(a.iso !== b.iso)
+        return fa ? b.iso.localeCompare(a.iso)                 // finished: most recent first
+                  : a.iso.localeCompare(b.iso);                // upcoming: soonest first
+      return a.name.localeCompare(b.name);
+    });
   rows.forEach((r,i)=> r.i=i);
   recount();
 }
@@ -542,15 +550,13 @@ function gradients(t,t2,gx,gy){ const gx2=100-gx, gy2=100-gy; return {
 };}
 
 let view="list", filter="all", selected=null, lastStage=null, bgActive="a", rolling=false, rollTO=null;
-// Races before this belong to a finished season: kept in the list, but folded away.
-// /2026/ holds the frozen 2026 page; bump this when the site rolls over to 2028.
-const SEASON_START = "2027-01-01";
-const inSeason = r => r.iso >= SEASON_START;
+// Finished races fold away. The test is "has it been run", not "which season" —
+// a 12월 race is still upcoming in early December and belongs at the top of the list.
 const byFilter = r => filter==="all"  ? true
                     : filter==="mine" ? !!MINE[r.id]
                     : r.cat===filter;
-const pick     = () => rows.filter(r =>  inSeason(r) && byFilter(r));
-const pickPast = () => rows.filter(r => !inSeason(r) && byFilter(r));
+const pick     = () => rows.filter(r => r.n >= 0 && byFilter(r));
+const pickPast = () => rows.filter(r => r.n <  0 && byFilter(r));
 let pastOpen = false;
 
 function setBg(grad){                       // crossfade between two stacked layers (gradients don't tween)
@@ -734,15 +740,15 @@ function liHtml(r, clickable){
 }
 
 function renderList(){
-  const list = pick(), upl = list.filter(r=>r.n>=0);
+  const list = pick();
   $("list").innerHTML = list.map(r=>liHtml(r, true)).join("");
-  $("foot").textContent = `${list.length}개 / 남음 ${upl.length}개`;
-
   // last season, collapsed: present for reference, never in the way
   const prev = pickPast(), grp = $("past-grp");
+  $("foot").textContent = prev.length ? `남음 ${list.length}개 · 종료 ${prev.length}개`
+                                      : `${list.length}개`;
   grp.hidden = prev.length === 0;
   if(prev.length){
-    $("past-lbl").textContent = `지난 시즌 ${prev.length}개`;
+    $("past-lbl").textContent = `종료된 대회 ${prev.length}개`;
     $("past-tg").setAttribute("aria-expanded", String(pastOpen));
     $("past-list").hidden = !pastOpen;
     $("past-list").innerHTML = pastOpen ? prev.map(r=>liHtml(r, false)).join("") : "";

@@ -199,6 +199,7 @@
   .ed-btn.primary{background:rgba(255,255,255,.92);color:#14141a;border-color:transparent}
   .ed-btn.ghost{color:var(--muted);border-color:transparent}
   .ed-btn:hover{border-color:rgba(255,255,255,.4)}
+  #hero-strip{display:none}        /* archive: nothing left to count down to */
 </style>
 
 <div class="mday" id="mbar-dday" aria-hidden="true">D–00</div>
@@ -233,7 +234,7 @@
         </div>
         <div class="hero-foot">
           <div class="strip" id="hero-strip"></div>
-          <div class="credits"><b id="hero-weeks">–</b><small>남은 주</small></div>
+          <div class="credits"><b id="hero-weeks">–</b><small>시즌</small></div>
         </div>
       </div>
     </div>
@@ -317,10 +318,10 @@ function buildRows(){
   rows = RACES.map(([cat,iso,name,time])=>({cat,iso,name,time:time||DEFAULT_TIME,n:diffDays(iso)}))
     .sort((a,b)=> a.iso===b.iso ? a.name.localeCompare(b.name) : a.iso.localeCompare(b.iso));
   rows.forEach((r,i)=> r.i=i);
-  const up = rows.filter(r=>r.n>=0);
-  $("c-all").textContent = up.length;
-  $("c-road").textContent = up.filter(r=>r.cat==="road").length;
-  $("c-trail").textContent = up.filter(r=>r.cat==="trail").length;
+  // archive: every race is run, so the tabs count the whole season, not what is left
+  $("c-all").textContent = rows.length;
+  $("c-road").textContent = rows.filter(r=>r.cat==="road").length;
+  $("c-trail").textContent = rows.filter(r=>r.cat==="trail").length;
 }
 buildRows();
 
@@ -445,9 +446,11 @@ function randomShape(){ glass.reseed(); }  // "새 도형" = 유리 오브젝트
 
 function renderHero(){
   if(!selected){
-    $("hero-cat").textContent="시즌 종료"; $("hero-date").textContent="";
-    $("hero-name").textContent="남은 대회 없음"; $("hero-dlabel").textContent="🕳️";
-    $("hero-clock").textContent=""; $("hero-weeks").textContent="–";
+    const road = rows.filter(r=>r.cat==="road").length, trail = rows.length - road;
+    $("hero-cat").textContent="2026 시즌 종료"; $("hero-date").textContent="8/30 — 11/22";
+    $("hero-name").textContent="치른 대회"; $("hero-dlabel").textContent=String(rows.length);
+    $("hero-clock").textContent=`로드 ${road} · 트레일 ${trail}`;
+    $("hero-weeks").textContent="2026";
     applyStage(50); return;
   }
   $("hero-cat").textContent = `[${CATEN[selected.cat]}] ${selected.name}`;
@@ -503,7 +506,7 @@ function tick(){
 }
 
 function renderList(){
-  const list = pick(), upl = list.filter(r=>r.n>=0);
+  const list = pick();
   $("list").innerHTML = list.map(r=>{
     const b=bucket(r.n), tag = filter==="all" ? `<span class="tag">${CATEN[r.cat]}</span>` : "";
     return `<li data-i="${r.i}" class="${r.n<0?'past ':''}${selected&&selected.i===r.i?'sel':''}">
@@ -512,7 +515,7 @@ function renderList(){
       <div class="dday" style="color:var(--${b})">${ddText(r.n)}</div>
     </li>`;
   }).join("");
-  $("foot").textContent = `${list.length}개 / 남음 ${upl.length}개`;
+  $("foot").textContent = `${list.length}개`;      // archive: nothing is "remaining"
 }
 
 function renderCal(){

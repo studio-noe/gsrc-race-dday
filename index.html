@@ -6,10 +6,9 @@
 <meta name="theme-color" content="#16161a">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>2026 레이스 카운트다운</title>
+<title>2027 레이스 카운트다운</title>
 </head>
 <body>
-<title>2026 레이스 카운트다운</title>
 <style>
   :root{
     --bg:#16161a; --ink:#ececed; --muted:#9a9aa1;
@@ -299,7 +298,7 @@
     <aside class="list-col">
       <div class="lc-inner">
         <div class="lc-h">
-          <div class="lc-title">전체 일정 <span>2026</span></div>
+          <div class="lc-title">전체 일정 <span>2027</span><a href="2026/" style="color:var(--muted);text-decoration:none;font-size:11px;font-weight:700;margin-left:8px">2026 아카이브 →</a></div>
           <div class="lc-ctrls">
           <button class="ed-open" id="ed-open" aria-label="대회 편집" title="대회 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
           <div class="seg" id="views" data-active="list">
@@ -388,23 +387,16 @@
 </dialog>
 
 <script>
-// [cat, date, name] — 대회 시작 아침 8시 기준
+// Fallback shown only until dbLoad answers; the database is the source of truth.
+// The 2026 season lives frozen in /2026/.
 const DEFAULT_RACES = [
-  ["road","2026-09-20","공주마라톤"],["road","2026-10-04","파주북시티아트마라톤"],
-  ["road","2026-10-04","뉴발란스 런유어웨이"],["road","2026-10-11","서울레이스"],
-  ["road","2026-10-17","경주국제마라톤"],["road","2026-10-18","아시아 오픈 마라톤"],
-  ["road","2026-10-25","춘천마라톤"],["road","2026-11-01","JTBC 마라톤"],
-  ["road","2026-11-15","MBN서울마라톤"],["road","2026-11-15","가민런코리아"],
-  ["road","2026-11-15","손기정마라톤"],["road","2026-11-22","인천마라톤"],
-  ["trail","2026-08-30","Go대관령 국제트레일런"],["trail","2026-09-19","장수 트레일레이스"],
-  ["trail","2026-10-03","트랜스제주"],["trail","2026-10-24","GTWS 무주트레일"],
-  ["trail","2026-10-31","울주9피크"],
+  ["road","2027-05-22","금강울트라마라톤","08:00"],
 ];
 // ── data layer: Supabase (auto REST) + localStorage cache + default fallback ──
 const SB_URL = "https://tfztokwsttuumarjmayi.supabase.co";
 const SB_KEY = "sb_publishable_-gkhxpAM1xf4L1XMfBf_qQ_oHcYKgq3";  // publishable key — public by design, guarded by RLS
 const SB_H = { apikey: SB_KEY, Authorization: "Bearer "+SB_KEY, "Content-Type": "application/json" };
-const LS_KEY = "gsrc-races-2026-v2";   // v2: entries carry the race id
+const LS_KEY = "gsrc-races-2027";   // per-season key; entries carry the race id
 const LS_ME  = "gsrc-me";
 
 // nicknames are self-registered, so every one of them is untrusted input before it reaches innerHTML

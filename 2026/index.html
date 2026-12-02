@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#16161a">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>2026 레이스 아카이브</title>
+<title>2026 레이스 · GSRC</title>
 </head>
 <body>
 <style>
@@ -199,7 +199,6 @@
   .ed-btn.primary{background:rgba(255,255,255,.92);color:#14141a;border-color:transparent}
   .ed-btn.ghost{color:var(--muted);border-color:transparent}
   .ed-btn:hover{border-color:rgba(255,255,255,.4)}
-  #hero-strip{display:none}        /* archive: nothing left to count down to */
 </style>
 
 <div class="mday" id="mbar-dday" aria-hidden="true">D–00</div>
@@ -243,7 +242,7 @@
     <aside class="list-col">
       <div class="lc-inner">
         <div class="lc-h">
-          <div class="lc-title"><span>2026 아카이브</span><a class="arch-lnk" href="../">2027→</a></div>
+          <div class="lc-title"><span>2026 시즌</span><a class="arch-lnk" href="../">전체→</a></div>
           <div class="lc-ctrls">
           <div class="seg" id="views" data-active="list">
             <span class="seg-thumb"></span>
@@ -294,8 +293,19 @@ const DEFAULT_RACES = [
   ["road","2026-11-15","손기정마라톤","08:00"],
   ["road","2026-11-22","인천마라톤","08:00"],
 ];
-// archive: no data layer. The season list above is final; nothing is fetched or saved.
-let RACES = DEFAULT_RACES.map(r=>r.slice());   // frozen: no cache, no network
+// Read-only view of the 2026 slice of the database. No cache (the root owns that key),
+// no writes, no editor — but a 2026 race added later shows up here too, not just on the root.
+const SB_URL = "https://tfztokwsttuumarjmayi.supabase.co";
+const SB_KEY = "sb_publishable_-gkhxpAM1xf4L1XMfBf_qQ_oHcYKgq3";  // publishable key, guarded by RLS
+const SB_H = { apikey: SB_KEY, Authorization: "Bearer "+SB_KEY, "Content-Type": "application/json" };
+async function dbLoad(){
+  const r = await fetch(`${SB_URL}/rest/v1/races`
+    + `?select=category,date,name,start_time&date=gte.2026-01-01&date=lt.2027-01-01`
+    + `&order=date.asc,name.asc`, {headers:SB_H});
+  if(!r.ok) throw new Error("load "+r.status);
+  return (await r.json()).map(x=>[x.category, x.date, x.name, (x.start_time||"08:00").slice(0,5)]);
+}
+let RACES = DEFAULT_RACES.map(r=>r.slice());   // built-in fallback until dbLoad answers
 const DEFAULT_TIME = "08:00";
 const TAG = {road:"🏃 로드", trail:"⛰️ 트레일"};
 const CATEN = {road:"Road", trail:"Trail"};
@@ -316,7 +326,13 @@ function fmt(iso, time){ const [y,m,d]=iso.split("-").map(Number);
 let rows = [];
 function buildRows(){
   rows = RACES.map(([cat,iso,name,time])=>({cat,iso,name,time:time||DEFAULT_TIME,n:diffDays(iso)}))
-    .sort((a,b)=> a.iso===b.iso ? a.name.localeCompare(b.name) : a.iso.localeCompare(b.iso));
+    .sort((a,b)=>{
+      const fa = a.n < 0, fb = b.n < 0;
+      if(fa !== fb) return fa ? 1 : -1;                        // still to run, first
+      if(a.iso !== b.iso)
+        return fa ? b.iso.localeCompare(a.iso) : a.iso.localeCompare(b.iso);
+      return a.name.localeCompare(b.name);
+    });
   rows.forEach((r,i)=> r.i=i);
   // archive: every race is run, so the tabs count the whole season, not what is left
   $("c-all").textContent = rows.length;
@@ -660,7 +676,8 @@ randomShape();
 setInterval(tick, 1000);
 
 // pull latest from DB, then re-render (cache/default already showing)
-// archive: no Supabase call — the list above is the final 2026 season
+dbLoad().then(list=>{ if(list && list.length){ RACES=list; buildRows(); selected=null; selectFromHash(); draw(false); } })
+  .catch(e=>console.warn("2026 list: falling back to the built-in season", e));
 
 // ── mobile collapsing header: bar pins on scroll; center D-day shrinks into the top-right when it reaches the top ──
 (function(){
